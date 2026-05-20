@@ -356,57 +356,139 @@ function spinWheel() {
   const extraRotation = spins * 360;
   const rotationDelta = extraRotation + targetAngle;
   
-  // Accumulate rotation so it spins forward on every spin
-  currentRotation += rotationDelta;
+  const startAngle = currentRotation;
+  const targetTotalAngle = startAngle + rotationDelta;
+  
+  // Temporarily disable CSS transition so JS updates are immediate and smooth
+  wheelWrapper.style.transition = 'none';
   
   // Setup audio tick loop tracking
-  lastAngle = getRotationDegrees(wheelWrapper);
+  lastAngle = startAngle;
   accumulatedRotation = 0;
   lastSegmentCrossed = 0;
   
-  // Start tracking ticks
-  requestAnimationFrame(tickLoop);
+  const duration = 7500; // 7.5 seconds for maximum dramatic impact
+  const startTime = performance.now();
   
-  // Apply rotation transition
-  wheelWrapper.style.transform = `rotate(${currentRotation}deg)`;
+  // S is the segment angle represented as a fraction of the total rotation delta
+  const S = names.length > 1 ? segmentAngle / rotationDelta : 0;
   
-  // Wait 4 seconds for the animation to finish
-  setTimeout(() => {
-    // Play success chime
-    playWinnerSound();
+  function getEase(u) {
+    // Phase 1: Wind-up (first 10% of time)
+    if (u < 0.1) {
+      const p = u / 0.1;
+      // Dips slightly backward (up to 1.5% of segment size or rotation delta)
+      return -0.015 * Math.sin(p * Math.PI);
+    } 
+    // Phase 2: Fast spin & deceleration (10% to 60% of time)
+    else if (u < 0.6) {
+      const p = (u - 0.1) / (0.6 - 0.1);
+      // We aim to decelerate to the start of the crawl zone (0.85 segments before the target center)
+      const target = 1.0 - 0.85 * S;
+      const easeOut = 1 - Math.pow(1 - p, 4); 
+      return target * easeOut;
+    }
+    // Phase 3: The Crawl - Pretending to stop on the previous name (60% to 90% of time, ~2.25 seconds)
+    else if (u < 0.9) {
+      const p = (u - 0.6) / (0.9 - 0.6);
+      const startVal = 1.0 - 0.85 * S;
+      const endVal = 1.0 - 0.35 * S;
+      
+      // Steady slow crawl across the peg (peg is at 1.0 - 0.5 * S, which is crossed during this phase)
+      const val = startVal + (endVal - startVal) * p;
+      
+      // Simulated micro-vibrations as the peg rubs against the clapper
+      const vibration = 0.05 * S * Math.sin(p * Math.PI * 4) * p * (1 - p);
+      return val + vibration;
+    }
+    // Phase 4: Final Settle - Drop into the winning segment (90% to 100% of time)
+    else {
+      const p = (u - 0.9) / (1.0 - 0.9);
+      const startVal = 1.0 - 0.35 * S;
+      const endVal = 1.0;
+      
+      // Smooth ease out to settle exactly in the center of the winning segment
+      const easeOut = 1 - Math.pow(1 - p, 2);
+      return startVal + (endVal - startVal) * easeOut;
+    }
+  }
+  
+  function step(currentTime) {
+    const elapsed = currentTime - startTime;
+    const u = Math.min(elapsed / duration, 1);
     
-    // Show winner
-    const winner = names[winnerIndex];
-    winnerName.textContent = winner;
-    winnerBox.classList.remove('hidden');
+    // Calculate current progress using our custom easing profile
+    const progress = getEase(u);
+    const angle = startAngle + rotationDelta * progress;
     
-    // Confetti!
-    if (typeof confetti !== 'undefined') {
-      confetti({
-        particleCount: 100,
-        spread: 70,
-        origin: { y: 0.6 }
-      });
+    // Apply rotation
+    wheelWrapper.style.transform = `rotate(${angle}deg)`;
+    
+    // Track audio ticks
+    let diff = angle - lastAngle;
+    accumulatedRotation += Math.abs(diff);
+    lastAngle = angle;
+    
+    if (names.length > 0) {
+      const segAngle = 360 / names.length;
+      const currentSegmentCrossed = Math.floor(accumulatedRotation / segAngle);
+      if (currentSegmentCrossed > lastSegmentCrossed) {
+        playTickSound();
+        lastSegmentCrossed = currentSegmentCrossed;
+      }
     }
     
-    // Remove winner from drawing pool
-    names.splice(winnerIndex, 1);
-    saveNames();
-    
-    // Reset state and re-enable UI
-    isSpinning = false;
-    
-    // We update the list and wheel. The wheel segments will redraw.
-    // The visual rotation is kept so the wheel doesn't snap to 0deg suddenly.
-    renderList();
-    renderWheel();
-    setInteractionDisabled(false);
-  }, 4000);
+    if (u < 1) {
+      requestAnimationFrame(step);
+    } else {
+      // Animation finished!
+      currentRotation = targetTotalAngle;
+      
+      // Make sure the wheel finishes exactly at the correct angle
+      wheelWrapper.style.transform = `rotate(${currentRotation}deg)`;
+      
+      // Play success chime
+      playWinnerSound();
+      
+      // Show winner
+      const winner = names[winnerIndex];
+      winnerName.textContent = winner;
+      winnerBox.classList.remove('hidden');
+      
+      // Confetti!
+      if (typeof confetti !== 'undefined') {
+        confetti({
+          particleCount: 100,
+          spread: 70,
+          origin: { y: 0.6 }
+        });
+      }
+      
+      // Remove winner from drawing pool
+      names.splice(winnerIndex, 1);
+      saveNames();
+      
+      // Reset state and re-enable UI
+      isSpinning = false;
+      
+      // Update the left participants panel list
+      renderList();
+      
+      // Note: We do NOT call renderWheel() here to keep the visual representation of the wheel stable,
+      // so the pointer remains pointing to the winning segment.
+      
+      setInteractionDisabled(false);
+    }
+  }
+  
+  requestAnimationFrame(step);
 }
 
 function resetWinnerState() {
   winnerBox.classList.add('hidden');
   winnerName.textContent = '';
+  // Redraw the wheel to reflect the active names list (excluding the drawn winner)
+  renderWheel();
 }
 
 function setInteractionDisabled(disabled) {
@@ -519,27 +601,4 @@ function getRotationDegrees(element) {
   return angle;
 }
 
-function tickLoop() {
-  if (!isSpinning) return;
-  
-  const currentAngle = getRotationDegrees(wheelWrapper);
-  
-  // Calculate relative difference
-  let diff = currentAngle - lastAngle;
-  if (diff < -180) diff += 360;
-  if (diff > 180) diff -= 360;
-  
-  accumulatedRotation += Math.abs(diff);
-  lastAngle = currentAngle;
-  
-  if (names.length > 0) {
-    const segmentAngle = 360 / names.length;
-    const currentSegmentCrossed = Math.floor(accumulatedRotation / segmentAngle);
-    if (currentSegmentCrossed > lastSegmentCrossed) {
-      playTickSound();
-      lastSegmentCrossed = currentSegmentCrossed;
-    }
-  }
-  
-  requestAnimationFrame(tickLoop);
-}
+// Note: Unified animation tick loop is now inside spinWheel() using high-efficiency step functions.
