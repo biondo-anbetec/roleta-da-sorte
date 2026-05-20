@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Roleta de Nomes</title>
+    <!-- Google Fonts: Outfit -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <div class="app-container">
+      <div class="card">
+        <!-- Header -->
+        <header class="text-center">
+          <h1 class="title">
+            <i data-lucide="sparkles" class="icon-sparkles animate-pulse"></i>
+            Roleta de Nomes
+            <i data-lucide="sparkles" class="icon-sparkles animate-pulse"></i>
+          </h1>
+          <p class="subtitle">Adicione nomes e deixe a sorte decidir!</p>
+        </header>
+
+        <!-- Main Content Grid -->
+        <div class="grid-container">
+          <!-- Left side - Input and list -->
+          <div class="left-column">
+            <div class="input-group">
+              <input
+                type="text"
+                id="nameInput"
+                placeholder="Digite nomes separados por vírgula..."
+                autocomplete="off"
+              />
+              <button id="addButton" class="btn-primary">
+                <i data-lucide="plus"></i>
+                Adicionar
+              </button>
+            </div>
+
+            <div class="participants-card">
+              <h3 class="participants-title">
+                Participantes (<span id="participantCount">0</span>)
+              </h3>
+              <div id="participantList" class="participants-list">
+                <!-- Fallback empty state -->
+                <div id="emptyListMessage" class="empty-list">
+                  Nenhum nome adicionado ainda
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right side - Wheel -->
+          <div class="right-column">
+            <div class="wheel-outer-wrapper">
+              <!-- Pointer -->
+              <div class="wheel-pointer"></div>
+
+              <!-- Wheel Container -->
+              <div class="wheel-container">
+                <div id="wheelWrapper" class="wheel-wrapper">
+                  <svg id="wheelSvg" viewBox="0 0 200 200" class="wheel-svg">
+                    <!-- Default circle when list is empty -->
+                    <circle cx="100" cy="100" r="100" fill="#e5e7eb" id="emptyWheelCircle" />
+                  </svg>
+                </div>
+                <div id="emptyWheelOverlay" class="empty-wheel-overlay">
+                  <p>Adicione nomes<br/>para começar</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Action Button -->
+            <button id="spinButton" class="btn-spin" disabled>
+              Girar Roleta!
+            </button>
+
+            <!-- Winner Section -->
+            <div id="winnerBox" class="winner-box hidden">
+              <p class="winner-label">Vencedor:</p>
+              <p id="winnerName" class="winner-name"></p>
+              <button id="resetButton" class="btn-reset">
+                Sortear novamente
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Canvas Confetti CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+    <!-- Custom JS -->
+    <script src="script.js"></script>
+  </body>
+</html>
